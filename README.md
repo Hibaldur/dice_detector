@@ -9,6 +9,7 @@ pick-and-place node.
 |---|---|---|
 | `dice_detector_msgs` | ament_cmake | `DiceDetection.msg` |
 | `dice_detector` | ament_python | detector node, offline tuning tool, launch file, config |
+| `dice_pick_place` | ament_python | endless pick-and-place loop: sorts dice into even/odd drop zones |
 
 ## How it works
 
@@ -117,3 +118,71 @@ The vision core has no ROS dependency and is tested on synthetic images:
 cd dice_detector && python3 -m pytest test
 # or: colcon test --packages-select dice_detector
 ```
+
+---
+
+# dice_pick_place
+
+An endless loop that picks up the detected die and drops it in the **even** or **odd** zone.
+
+1. **Startup:** move to the `default` position (the camera looks at the pick area) and open
+   the gripper.
+2. **Loop forever:**
+   1. Wait for a fresh, stable detection taken after the arm has stood still at `default`
+      for `settle_time_s`.
+   2. Move above the die with the gripper pointing down and turned to the die's yaw.
+   3. Go straight down, close the gripper, and go straight up.
+   4. Move to `drop_even` (2, 4, 6) or `drop_odd` (1, 3, 5) and open the gripper.
+   5. Return to `default`.
+
+If a step fails (no plan, unreachable, timeout), the program logs it, opens the gripper and
+goes back to `default`, then continues the loop. If the gripper misses, the die is still
+there and is simply picked again in the next loop.
+
+## Speed
+
+Change `SPEED = 0.30` at the top of `dice_pick_place/dice_pick_place/pick_place_node.py`.
+Rebuild afterwards, unless you built with `--symlink-install`. You can also set the speed
+for one run with `ros2 launch dice_pick_place pick_place.launch.py speed:=0.5`.
+
+## Setting the three static positions
+
+The positions in `dice_pick_place/config/pick_place.yaml` are **placeholders**. The node
+will not move until `positions_configured: true` is set. For each position:
+
+1. Move the arm there, for example with the driver's teach mode or MoveIt in RViz.
+2. Run `ros2 run dice_pick_place print_position`. It prints for example:
+   ```
+   joints: [0.0123, -0.7400, -0.5600, 0.0010, 0.0020, 0.0000]
+   pose:   [0.2500, 0.0000, 0.2500, 0.0000, 1.5700, 0.0000]   # x y z roll pitch yaw of gripper_tcp in base_link
+   ```
+3. Paste one of the two lines into `default`, `drop_even` or `drop_odd`, and set `type: joints`
+   or `type: pose` to match.
+
+Recommendation: use `joints` for `default`, because the camera view must be the same every
+time. Either type works for the drop zones.
+
+## Run
+
+```bash
+# terminal 1: arm driver
+ros2 launch rebotarm_bringup driver.launch.py
+# terminal 2: MoveIt
+ros2 launch rebotarm_moveit_config hardware.launch.py
+# terminal 3: camera (or add launch_camera:=true below)
+ros2 launch realsense2_camera rs_launch.py align_depth.enable:=true enable_sync:=true
+# terminal 4: detector + pick & place
+ros2 launch dice_pick_place pick_place.launch.py
+```
+
+## Things to verify on the first run (at low speed)
+
+- **Gripper values:** the gripper action is `/rebotarm/gripper/command`. The DM model uses
+  open `-5.0` and closed `0.0`. Check that `gripper_max_effort` grips the die firmly without
+  stalling the motor.
+- **Grip height:** `grasp_z_offset_m` sets where `gripper_tcp` ends up relative to the die
+  centre. Raise it if the fingers hit the table. `min_tcp_z_m` is a hard floor.
+- **Downward orientation:** `grasp_rpy: [0, 1.57, 0]` follows Seeed's demo convention. If the
+  gripper doesn't point straight down, adjust it.
+- **Pick area:** dice detected outside `pick_area_min` / `pick_area_max` are ignored. This is
+  a safety check against bad detections.

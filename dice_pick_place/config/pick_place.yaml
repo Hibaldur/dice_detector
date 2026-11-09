@@ -1,0 +1,63 @@
+dice_pick_place:
+  ros__parameters:
+    # Arm speed 0.05-1.0. Leave commented to use SPEED at the top of pick_place_node.py
+    # (or pass speed:=0.5 to the launch file).
+    # speed: 0.30
+
+    # ------------------------------------------------------------------------------
+    # STATIC POSITIONS - the values below are PLACEHOLDERS, NOT safe for your setup.
+    # Teach each spot, run `ros2 run dice_pick_place print_position`, paste the line,
+    # then set positions_configured: true. The node refuses to move until you do.
+    #
+    # type: joints -> `joints`: 6 joint angles [rad] for joint1..joint6
+    # type: pose   -> `pose`: [x, y, z, roll, pitch, yaw] of gripper_tcp in base_link [m, rad]
+    # Always write numbers with a decimal point (0.0, not 0), otherwise ROS rejects them.
+    # ------------------------------------------------------------------------------
+    positions_configured: false
+
+    default:          # camera looks down at the pick area
+      type: joints
+      joints: [0.0, -0.75, -0.55, 0.0, 0.0, 0.0]
+      pose: [0.25, 0.0, 0.25, 0.0, 1.57, 0.0]
+
+    drop_even:        # drop zone for 2, 4, 6
+      type: pose
+      joints: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      pose: [0.20, 0.20, 0.10, 0.0, 1.57, 0.0]
+
+    drop_odd:         # drop zone for 1, 3, 5
+      type: pose
+      joints: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      pose: [0.20, -0.20, 0.10, 0.0, 1.57, 0.0]
+
+    # --- Robot / MoveIt (Seeed reBotArmController_ROS2 defaults) ---
+    planning_group: arm
+    tcp_link: gripper_tcp
+    base_frame: base_link
+    joint_names: [joint1, joint2, joint3, joint4, joint5, joint6]
+    move_group_action: /move_action
+    execute_action: /execute_trajectory
+    cartesian_service: /compute_cartesian_path
+    planning_time_s: 5.0
+    planning_attempts: 5
+
+    # --- Gripper (DM model: open -5.0, closed 0.0) ---
+    gripper_action: /rebotarm/gripper/command
+    gripper_open_position: -5.0
+    gripper_closed_position: 0.0
+    gripper_max_effort: 10.0
+    gripper_timeout_s: 4.0
+    gripper_settle_s: 0.5
+
+    # --- Grasp ---
+    detection_topic: /dice_detector/detection
+    grasp_rpy: [0.0, 1.57, 0.0]     # gripper pointing straight down; die yaw is added
+    approach_height_m: 0.08         # pre-grasp height above the die centre
+    grasp_z_offset_m: 0.0           # raise/lower the grip point relative to the die centre
+    min_tcp_z_m: 0.005              # safety floor for the tcp (base_link z)
+    pick_area_min: [0.08, -0.40, -0.05]
+    pick_area_max: [0.55, 0.40, 0.15]
+    min_confidence: 0.5
+    settle_time_s: 1.0
+    detection_timeout_s: 0.0        # 0 = wait forever
+    retry_delay_s: 2.0
