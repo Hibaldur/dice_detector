@@ -21,7 +21,9 @@ from launch_ros.actions import Node
 
 
 def _pick_place_node(context):
-    params = [LaunchConfiguration("params_file").perform(context)]
+    from dice_pick_place.logic import load_params_file
+    # Loaded leniently (integers -> floats) so pasted values like [0, -0.74, ...] work.
+    params = [load_params_file(LaunchConfiguration("params_file").perform(context))]
     speed = LaunchConfiguration("speed").perform(context)
     if speed:
         params.append({"speed": float(speed)})

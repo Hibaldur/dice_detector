@@ -54,3 +54,38 @@ def test_usable_detection():
     assert not usable_detection(_msg(header=NS(frame_id="")), "base_link")[0]
     assert not usable_detection(_msg(header=NS(frame_id="world")), "base_link")[0]
     assert not usable_detection(_msg(confidence=0.2), "base_link", 0.5)[0]
+
+
+def test_load_params_file_fixes_ints(tmp_path):
+    from dice_pick_place.logic import load_params_file
+    p = tmp_path / "p.yaml"
+    p.write_text("""
+dice_pick_place:
+  ros__parameters:
+    speed: 1
+    positions_configured: true
+    planning_attempts: 5
+    joint_names: [joint1, joint2]
+    default:
+      type: joints
+      joints: [0, -0.74, 1, 0.0, 0, 0]
+    drop_even:
+      pose: [0, 0, 0, 0, 0, 0]
+""")
+    d = load_params_file(str(p))
+    assert d["speed"] == 1.0 and isinstance(d["speed"], float)
+    assert d["positions_configured"] is True
+    assert d["planning_attempts"] == 5 and isinstance(d["planning_attempts"], int)
+    assert d["joint_names"] == ["joint1", "joint2"]
+    assert d["default.type"] == "joints"
+    assert all(isinstance(v, float) for v in d["default.joints"])
+    assert all(isinstance(v, float) for v in d["drop_even.pose"])
+
+
+def test_shipped_config_loads():
+    import os
+    from dice_pick_place.logic import load_params_file
+    cfg = os.path.join(os.path.dirname(__file__), "..", "config", "pick_place.yaml")
+    d = load_params_file(cfg)
+    assert d["positions_configured"] is False
+    assert len(d["default.joints"]) == 6

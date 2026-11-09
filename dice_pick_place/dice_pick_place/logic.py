@@ -61,3 +61,51 @@ def usable_detection(msg, base_frame, min_confidence=0.0):
     if msg.confidence < min_confidence:
         return False, f"confidence {msg.confidence:.2f} < {min_confidence:.2f}"
     return True, ""
+
+
+# Parameters that really are integers; every other number is treated as a float.
+INT_PARAMS = {"planning_attempts"}
+
+
+def load_params_file(path, node_name="dice_pick_place"):
+    """Read a ROS 2 params YAML leniently and return a flat {name: value} dict.
+
+    ROS rejects lists that mix integers and floats (e.g. [0, -0.74, 0.5]) and an
+    integer where a float is declared (e.g. speed: 1). Pasted values often look like
+    that, so convert all integers to floats except the known integer parameters.
+    """
+    import yaml
+
+    with open(path) as f:
+        data = yaml.safe_load(f) or {}
+    section = None
+    for key in (node_name, "/" + node_name, "/**"):
+        if key in data and "ros__parameters" in (data[key] or {}):
+            section = data[key]["ros__parameters"]
+            break
+    if section is None:
+        raise ValueError(f"{path}: no '{node_name}: ros__parameters:' section")
+
+    def fix(name, v):
+        if isinstance(v, bool) or name.split(".")[-1] in INT_PARAMS:
+            return v
+        if isinstance(v, int):
+            return float(v)
+        if isinstance(v, list) and any(isinstance(e, float) for e in v) or \
+                isinstance(v, list) and v and all(isinstance(e, int) and not isinstance(e, bool)
+                                                  for e in v):
+            return [float(e) for e in v]
+        return v
+
+    flat = {}
+
+    def walk(prefix, d):
+        for k, v in d.items():
+            name = f"{prefix}.{k}" if prefix else str(k)
+            if isinstance(v, dict):
+                walk(name, v)
+            else:
+                flat[name] = fix(name, v)
+
+    walk("", section)
+    return flat
