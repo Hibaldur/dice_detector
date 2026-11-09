@@ -1,0 +1,38 @@
+dice_detector:
+  ros__parameters:
+    # RealSense topics (realsense2_camera on Jazzy publishes under /camera/camera/...).
+    # Depth MUST be aligned to color: launch the camera with align_depth.enable:=true
+    color_topic: /camera/camera/color/image_raw
+    depth_topic: /camera/camera/aligned_depth_to_color/image_raw
+    camera_info_topic: /camera/camera/color/camera_info
+
+    # Robot base frame from the reBot URDF. Check with: ros2 run tf2_tools view_frames
+    base_frame: base_link
+    # Leave empty to use the frame_id of the image (camera_color_optical_frame)
+    camera_frame: ""
+
+    die_size_m: 0.016        # nominal die edge length [m] - measure your die!
+    depth_min_m: 0.07
+    depth_max_m: 1.5
+    stable_frames: 5         # identical readings required before `stable` is true
+    sync_slop_s: 0.05
+    tf_timeout_s: 0.1
+    publish_debug: true
+
+    # Vision thresholds (OpenCV HSV: H 0-179, S/V 0-255). Tunable live with `ros2 param set`.
+    vision:
+      red_h_low_max: 10
+      red_h_high_min: 165
+      red_s_min: 90
+      red_v_min: 50
+      pip_s_max: 90
+      pip_v_min: 150
+      min_die_area_px: 300
+      max_die_area_px: 250000
+      min_die_solidity: 0.80
+      min_pip_circularity: 0.55
+      pip_min_rel_area: 0.004
+      pip_max_rel_area: 0.10
+      top_face_pip_ratio: 0.45
+      morph_kernel: 5
+      die_erode_px: 2
